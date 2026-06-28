@@ -125,6 +125,3 @@ timesheet/
 4. Run `python manage.py collectstatic`
 5. Use a production WSGI server (gunicorn, uwsgi)
 6. Use PostgreSQL for the database in production
- Demo accounts:
-      admin / admin123 &nbsp;|&nbsp; manager / mgr123 &nbsp;|&nbsp; employee / emp123
-    
