@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in – TimeTrack</title>
+{% load static %}
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body class="auth-body">
+
+<div class="auth-shell">
+  <div class="auth-brand">
+    <div class="auth-logo">
+      <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+        <rect width="40" height="40" rx="12" fill="#6366f1"/>
+        <circle cx="20" cy="20" r="11" stroke="white" stroke-width="2.5" fill="none"/>
+        <polyline points="20,11 20,20 26,20" stroke="white" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <h1 class="auth-wordmark">TimeTrack</h1>
+    <p class="auth-tagline">Track hours. Ship work. Stay in sync.</p>
+  </div>
+
+  <div class="auth-card">
+    <h2 class="auth-title">Welcome back</h2>
+    <p class="auth-subtitle">Sign in to your account</p>
+
+    {% if form.errors %}
+    <div class="alert alert-error">Invalid username or password. Please try again.</div>
+    {% endif %}
+
+    <form method="post" class="auth-form">
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ next }}">
+
+      <div class="form-group">
+        <label class="form-label" for="id_username">Username</label>
+        <input class="form-input" type="text" name="username" id="id_username"
+               autocomplete="username" autofocus placeholder="your.username">
+      </div>
+
+      <div class="form-group">
+        <label class="form-label" for="id_password">Password</label>
+        <div class="input-with-toggle">
+          <input class="form-input" type="password" name="password" id="id_password"
+                 autocomplete="current-password" placeholder="••••••••">
+          <button type="button" class="toggle-pw" onclick="togglePw(this)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+              <circle cx="12" cy="12" r="3"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-full">Sign in</button>
+    </form>
+
+    
+  </div>
+</div>
+
+<script>
+function togglePw(btn) {
+  const input = btn.previousElementSibling;
+  input.type = input.type === 'password' ? 'text' : 'password';
+}
+</script>
+</body>
+</html>

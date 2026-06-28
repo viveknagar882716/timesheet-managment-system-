@@ -1,0 +1,108 @@
+{% extends 'timesheet/base.html' %}
+{% block title %}Approvals – TimeTrack{% endblock %}
+{% block page_title %}Pending Approvals{% endblock %}
+
+{% block content %}
+<div class="card">
+  {% if entries %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Employee</th>
+          <th>Project</th>
+          <th>Date</th>
+          <th>Hours</th>
+          <th>Description</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+        <tr id="row-{{ entry.id }}">
+          <td>
+            <div class="user-cell">
+              <div class="mini-avatar">{{ entry.user.first_name|first|upper }}{{ entry.user.last_name|first|upper }}</div>
+              {{ entry.user.get_full_name|default:entry.user.username }}
+            </div>
+          </td>
+          <td><span class="project-code">{{ entry.project.code }}</span></td>
+          <td>{{ entry.date|date:"M d, Y" }}</td>
+          <td class="mono">{{ entry.hours }}h</td>
+          <td class="td-desc">{{ entry.description|truncatechars:55 }}</td>
+          <td class="td-actions">
+            <button class="btn btn-sm btn-success" onclick="approveEntry({{ entry.id }}, 'approve')">Approve</button>
+            <button class="btn btn-sm btn-danger" onclick="openRejectModal({{ entry.id }})">Reject</button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty-state empty-state--large">
+    <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="1.5">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+      <polyline points="22 4 12 14.01 9 11.01"/>
+    </svg>
+    <p>All caught up! No entries waiting for review.</p>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Reject Modal -->
+<div class="modal" id="rejectModal">
+  <div class="modal-box modal-box--sm">
+    <div class="modal-header">
+      <h3 class="modal-title">Reject entry</h3>
+      <button class="modal-close" onclick="closeModal()">&#x2715;</button>
+    </div>
+    <input type="hidden" id="rejectId">
+    <div class="form-group">
+      <label class="form-label">Reason (optional)</label>
+      <textarea class="form-textarea" id="rejectComment" rows="3" placeholder="Let the employee know why…"></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-danger" onclick="confirmReject()">Reject entry</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+const CSRF = '{{ csrf_token }}';
+
+async function approveEntry(id, action, comment = '') {
+  const res = await fetch(`/approvals/${id}/`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body: JSON.stringify({ action, comment })
+  });
+  const data = await res.json();
+  if (data.success) {
+    const row = document.getElementById(`row-${id}`);
+    row.style.opacity = '0';
+    row.style.transition = 'opacity 0.3s';
+    setTimeout(() => row.remove(), 300);
+    showToast(action === 'approve' ? 'Entry approved ✓' : 'Entry rejected', action === 'approve' ? 'success' : 'warning');
+  } else {
+    showToast(data.error, 'error');
+  }
+}
+
+function openRejectModal(id) {
+  document.getElementById('rejectId').value = id;
+  document.getElementById('rejectComment').value = '';
+  showModal('rejectModal');
+}
+
+function confirmReject() {
+  const id = document.getElementById('rejectId').value;
+  const comment = document.getElementById('rejectComment').value;
+  closeModal();
+  approveEntry(id, 'reject', comment);
+}
+</script>
+{% endblock %}

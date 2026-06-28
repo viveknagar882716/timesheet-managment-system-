@@ -1,0 +1,107 @@
+{% extends 'timesheet/base.html' %}
+{% block title %}Reports – TimeTrack{% endblock %}
+{% block page_title %}Reports{% endblock %}
+
+{% block topbar_actions %}
+<div class="btn-group">
+  <button class="btn btn-outline btn-sm active" onclick="loadReport('week', this)">Week</button>
+  <button class="btn btn-outline btn-sm" onclick="loadReport('month', this)">Month</button>
+  <button class="btn btn-outline btn-sm" onclick="loadReport('year', this)">Year</button>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="stats-grid" id="reportStats">
+  <div class="stat-card"><div class="stat-body"><span class="stat-label">Total hours</span><span class="stat-value" id="totalHours">–</span></div></div>
+  <div class="stat-card"><div class="stat-body"><span class="stat-label">Period</span><span class="stat-value" id="periodRange" style="font-size:1rem">–</span></div></div>
+</div>
+
+<div class="dashboard-grid">
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Hours by Project</h3></div>
+    <div class="chart-wrap"><canvas id="projectChart" height="240"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-header"><h3 class="card-title">Daily Breakdown</h3></div>
+    <div class="chart-wrap"><canvas id="dailyChart" height="240"></canvas></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h3 class="card-title">By Project – Detail</h3></div>
+  <div class="table-wrap">
+    <table class="data-table" id="projectTable">
+      <thead><tr><th>Project</th><th>Code</th><th>Hours</th><th>Share</th></tr></thead>
+      <tbody id="projectTableBody"></tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+let projectChart, dailyChart;
+
+async function loadReport(period, btn) {
+  document.querySelectorAll('.btn-group .btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+
+  const res = await fetch(`/reports/data/?period=${period}`);
+  const d = await res.json();
+
+  document.getElementById('totalHours').textContent = d.total_hours.toFixed(1) + 'h';
+  document.getElementById('periodRange').textContent = `${d.period.start} → ${d.period.end}`;
+
+  // Project pie chart
+  const labels = d.by_project.map(p => p.code);
+  const values = d.by_project.map(p => p.hours);
+  const colors = ['#6366f1','#8b5cf6','#06b6d4','#10b981','#f59e0b','#ef4444','#ec4899','#84cc16'];
+
+  if (projectChart) projectChart.destroy();
+  projectChart = new Chart(document.getElementById('projectChart'), {
+    type: 'doughnut',
+    data: { labels, datasets: [{ data: values, backgroundColor: colors, borderWidth: 0, hoverOffset: 6 }] },
+    options: {
+      responsive: true, cutout: '65%',
+      plugins: { legend: { position: 'right', labels: { color: '#94a3b8', padding: 14 } } }
+    }
+  });
+
+  // Daily bar chart
+  const dlabels = d.daily.map(x => x.date.slice(5));
+  const ddata = d.daily.map(x => x.hours);
+  if (dailyChart) dailyChart.destroy();
+  dailyChart = new Chart(document.getElementById('dailyChart'), {
+    type: 'bar',
+    data: { labels: dlabels, datasets: [{ label: 'Hours', data: ddata, backgroundColor: 'rgba(99,102,241,0.25)', borderColor: '#6366f1', borderWidth: 2, borderRadius: 4 }] },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { beginAtZero: true, grid: { color: 'rgba(255,255,255,0.06)' }, ticks: { color: '#94a3b8' } },
+        x: { grid: { display: false }, ticks: { color: '#94a3b8', maxTicksLimit: 12 } }
+      }
+    }
+  });
+
+  // Project table
+  const total = d.total_hours || 1;
+  const tbody = document.getElementById('projectTableBody');
+  tbody.innerHTML = d.by_project.map(p => `
+    <tr>
+      <td>${p.name}</td>
+      <td><span class="project-code">${p.code}</span></td>
+      <td class="mono">${p.hours.toFixed(2)}h</td>
+      <td>
+        <div class="progress-wrap">
+          <div class="progress-bar" style="width:${(p.hours/total*100).toFixed(1)}%"></div>
+          <span>${(p.hours/total*100).toFixed(1)}%</span>
+        </div>
+      </td>
+    </tr>`).join('') || '<tr><td colspan="4" class="empty-cell">No data for this period.</td></tr>';
+}
+
+loadReport('month');
+</script>
+{% endblock %}

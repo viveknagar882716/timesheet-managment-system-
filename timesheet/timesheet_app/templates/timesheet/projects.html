@@ -1,0 +1,104 @@
+{% extends 'timesheet/base.html' %}
+{% block title %}Projects – TimeTrack{% endblock %}
+{% block page_title %}Projects{% endblock %}
+
+{% block topbar_actions %}
+{% if profile.is_manager_or_admin %}
+<button class="btn btn-primary btn-sm" onclick="showModal('projectModal')">+ New Project</button>
+{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="projects-grid">
+  {% for project in projects %}
+  <div class="project-card {% if not project.is_active %}project-card--inactive{% endif %}">
+    <div class="project-card-header">
+      <div class="project-code-badge">{{ project.code }}</div>
+      {% if profile.is_manager_or_admin %}
+      <label class="toggle-switch" title="{% if project.is_active %}Deactivate{% else %}Activate{% endif %}">
+        <input type="checkbox" {% if project.is_active %}checked{% endif %} onchange="toggleProject({{ project.id }}, this)">
+        <span class="toggle-track"></span>
+      </label>
+      {% endif %}
+    </div>
+    <h3 class="project-name">{{ project.name }}</h3>
+    {% if project.client %}<p class="project-client">{{ project.client }}</p>{% endif %}
+    {% if project.description %}<p class="project-desc">{{ project.description|truncatechars:80 }}</p>{% endif %}
+    <div class="project-stats">
+      <div class="pstat"><span class="pstat-val">{{ project.total_hours|default:0|floatformat:1 }}h</span><span class="pstat-lbl">logged</span></div>
+      <div class="pstat"><span class="pstat-val">{{ project.entry_count|default:0 }}</span><span class="pstat-lbl">entries</span></div>
+      <div class="pstat"><span class="pstat-val {% if project.is_active %}text-green{% else %}text-muted{% endif %}">{{ project.is_active|yesno:"Active,Inactive" }}</span><span class="pstat-lbl">status</span></div>
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty-state" style="grid-column:1/-1">
+    <p>No projects yet. {% if profile.is_manager_or_admin %}Create the first one.{% endif %}</p>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- New Project Modal -->
+{% if profile.is_manager_or_admin %}
+<div class="modal" id="projectModal">
+  <div class="modal-box modal-box--sm">
+    <div class="modal-header">
+      <h3 class="modal-title">New Project</h3>
+      <button class="modal-close" onclick="closeModal()">&#x2715;</button>
+    </div>
+    <form id="projectForm">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Project name *</label>
+          <input class="form-input" type="text" id="pName" required placeholder="e.g. Website Redesign">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Code *</label>
+          <input class="form-input" type="text" id="pCode" required placeholder="WEB01" maxlength="10" style="text-transform:uppercase">
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Client</label>
+        <input class="form-input" type="text" id="pClient" placeholder="Client name">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Description</label>
+        <textarea class="form-textarea" id="pDesc" rows="2" placeholder="Brief overview…"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+        <button type="submit" class="btn btn-primary">Create project</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+const CSRF = '{{ csrf_token }}';
+document.getElementById('projectForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  const res = await fetch('/projects/create/', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body: JSON.stringify({
+      name: document.getElementById('pName').value,
+      code: document.getElementById('pCode').value,
+      client: document.getElementById('pClient').value,
+      description: document.getElementById('pDesc').value,
+    })
+  });
+  const data = await res.json();
+  if (data.success) { showToast('Project created', 'success'); setTimeout(() => location.reload(), 600); closeModal(); }
+  else showToast(data.error, 'error');
+});
+
+async function toggleProject(id, chk) {
+  const res = await fetch(`/projects/${id}/toggle/`, {
+    method: 'POST', headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' }, body: '{}'
+  });
+  const data = await res.json();
+  if (data.success) showToast(`Project ${data.is_active ? 'activated' : 'deactivated'}`, 'success');
+  else chk.checked = !chk.checked;
+}
+</script>
+{% endif %}
+{% endblock %}
